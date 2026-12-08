@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monthly Finances</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0C0C0C;--surface:#161616;--surface2:#1E1E1E;--border:#262626;--border2:#303030;
+  --text:#EFEFEF;--muted:#666;--muted2:#444;
+  --green:#4ADE80;--amber:#FBBF24;--red:#F87171;--blue:#60A5FA;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh;}
+.app{max-width:680px;margin:0 auto;padding:1.5rem 1rem 4rem;}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.75rem;}
+.header h1{font-size:18px;font-weight:500;letter-spacing:-0.3px;}
+.month-pill{font-family:'DM Mono',monospace;font-size:11px;background:var(--surface);border:1px solid var(--border);padding:4px 11px;border-radius:20px;color:var(--muted);}
+
+/* KPI row — 5 cards */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:1.25rem;}
+@media(max-width:520px){.kpi-row{grid-template-columns:repeat(2,1fr);}.kpi.wide{grid-column:span 2;}}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 12px 10px;}
+.klabel{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;}
+.kval{font-size:15px;font-weight:600;font-family:'DM Mono',monospace;letter-spacing:-0.5px;}
+.ksub{font-size:10px;color:var(--muted);margin-top:2px;}
+.kval.green{color:var(--green);}
+.kval.red{color:var(--red);}
+.kval.amber{color:var(--amber);}
+
+/* Tabs */
+.tabs{display:flex;gap:3px;margin-bottom:1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:3px;overflow-x:auto;}
+.tab{flex:1;text-align:center;font-size:12px;font-weight:500;padding:6px 4px;border-radius:6px;cursor:pointer;color:var(--muted);transition:all 0.15s;white-space:nowrap;min-width:52px;}
+.tab.active{background:var(--surface2);color:var(--text);border:1px solid var(--border2);}
+.view{display:none;}.view.active{display:block;}
+
+/* Snapshot */
+.snapshot-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px;}
+.snapshot-label{font-size:10px;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:10px;}
+.snapshot-empty{font-size:13px;color:var(--muted);font-style:italic;}
+.snap-rows{display:flex;flex-direction:column;gap:4px;}
+.snap-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:5px 8px;border-radius:6px;gap:8px;}
+.snap-row.saved{background:#0D1F0D;color:var(--green);}
+.snap-row.over{background:#1F0D0D;color:var(--red);}
+.snap-row.skipped{background:#1A1510;color:var(--amber);}
+.snap-row.unplanned{background:#1A0D0D;color:var(--red);}
+.snap-row.pending{background:#141414;color:var(--muted);}
+.snap-name{font-weight:500;flex:1;min-width:0;}
+.snap-detail{font-family:'DM Mono',monospace;font-size:11px;text-align:right;white-space:nowrap;opacity:.9;}
+.snap-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;font-family:'DM Mono',monospace;color:var(--muted);}
+
+/* Buckets */
+.bucket{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;}
+.bucket-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;cursor:pointer;user-select:none;}
+.bname{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;}
+.bhead-right{display:flex;align-items:center;gap:8px;}
+.bamt{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--text);}
+.bpct-tag{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;}
+.sel-all{font-size:10px;color:var(--muted2);background:var(--surface2);border:1px solid var(--border2);border-radius:4px;padding:2px 7px;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:all .15s;}
+.sel-all:hover{color:var(--text);border-color:#444;}
+.sel-all.all-done{color:var(--green);border-color:#1A3A1A;background:#0D1F0D;}
+.chevron{font-size:11px;color:var(--muted2);transition:transform 0.2s;}
+.chevron.open{transform:rotate(180deg);}
+.bprogress{height:3px;background:var(--border);border-radius:2px;position:relative;overflow:hidden;}
+.bprogress-fill{height:3px;border-radius:2px;transition:width 0.4s;max-width:100%;}
+.collapse-body{overflow:hidden;transition:max-height 0.25s ease;}
+.items{padding:4px 0;}
+
+/* Item row */
+.item{display:flex;align-items:center;padding:7px 14px;gap:10px;transition:background .1s;}
+.item:hover{background:var(--surface2);}
+.item.is-skipped{opacity:.5;}
+.ichk{width:15px;height:15px;border-radius:3px;border:1px solid var(--border2);flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.ichk.done{background:var(--green);border-color:var(--green);}
+.ichk.partial{background:var(--amber);border-color:var(--amber);}
+.ichk.over-chk{background:var(--red);border-color:var(--red);}
+.ichk.skipped-chk{background:var(--surface2);border-color:var(--muted2);}
+.iinfo{flex:1;min-width:0;}
+.iname{font-size:13px;}
+.iname.struck{text-decoration:line-through;color:var(--muted);}
+.isub{font-size:10px;color:var(--muted);margin-top:1px;display:flex;align-items:center;gap:4px;}
+.plt-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.iplanned{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);min-width:48px;text-align:right;flex-shrink:0;}
+.iactual-area{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.iactual-badge{font-family:'DM Mono',monospace;font-size:11px;min-width:44px;text-align:right;}
+.iactual-badge.saved-b{color:var(--green);}
+.iactual-badge.over-b{color:var(--red);}
+.iactual input{width:62px;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;padding:3px 6px;text-align:right;outline:none;}
+.iactual input:focus{border-color:#444;}
+.skip-btn{font-size:10px;color:var(--muted2);background:transparent;border:none;cursor:pointer;padding:2px 4px;font-family:'DM Sans',sans-serif;white-space:nowrap;flex-shrink:0;}
+.skip-btn:hover{color:var(--amber);}
+.skip-btn.active-skip{color:var(--amber);}
+
+/* Unplanned */
+.unplanned-section{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;}
+.unplanned-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;cursor:pointer;user-select:none;}
+.unplanned-title{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;}
+.unplanned-items{padding:4px 14px 2px;}
+.unplanned-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);}
+.unplanned-item:last-child{border-bottom:none;}
+.u-name{flex:1;font-size:13px;}
+.u-amt{font-family:'DM Mono',monospace;font-size:12px;color:var(--red);}
+.u-del{background:transparent;border:none;color:var(--muted2);cursor:pointer;font-size:13px;line-height:1;padding:0 2px;}
+.u-del:hover{color:var(--red);}
+.add-unplanned{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--border);}
+.add-unplanned input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:6px 9px;outline:none;font-family:'DM Sans',sans-serif;}
+.add-unplanned input:focus{border-color:#444;}
+.u-name-input{flex:1;min-width:80px;}
+.u-amt-input{width:80px;font-family:'DM Mono',monospace !important;}
+.add-u-btn{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:12px;padding:6px 10px;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+.add-u-btn:hover{border-color:var(--border2);color:var(--text);}
+.u-empty{font-size:12px;color:var(--muted);font-style:italic;padding:10px 14px 6px;}
+
+/* EMF */
+.emf-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:8px;}
+.emf-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.emf-title{font-size:13px;font-weight:500;}
+.emf-badge{font-size:10px;font-family:'DM Mono',monospace;padding:3px 8px;border-radius:20px;}
+.emf-badge.met{background:#0D1F0D;color:var(--green);}
+.emf-badge.unmet{background:#1F1200;color:var(--amber);}
+.emf-bar-bg{height:4px;background:var(--border);border-radius:2px;margin-bottom:8px;}
+.emf-bar-fill{height:4px;border-radius:2px;transition:width .5s;}
+.emf-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;flex-wrap:wrap;gap:4px;}
+
+/* Platforms */
+.plt-legend{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem;}
+.plt-tag{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:3px 9px;border-radius:20px;}
+.alloc-group{margin-bottom:1.25rem;}
+.alloc-group-head{font-size:10px;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--border);margin-bottom:2px;display:flex;align-items:center;gap:6px;}
+.alloc-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);gap:8px;}
+.alloc-item:last-child{border-bottom:none;}
+.alloc-left{flex:1;min-width:0;}
+.alloc-iname{font-size:13px;}
+.alloc-wallet{font-size:10px;color:var(--muted);}
+.alloc-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.alloc-bar-wrap{width:52px;}
+.alloc-bar-bg{height:2px;background:var(--border);border-radius:1px;}
+.alloc-bar-fill{height:2px;border-radius:1px;transition:width .3s;}
+.alloc-pct{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);min-width:26px;text-align:right;}
+.alloc-amt{font-family:'DM Mono',monospace;font-size:12px;min-width:38px;text-align:right;}
+.pill{font-size:9px;font-weight:600;padding:2px 6px;border-radius:6px;letter-spacing:.03em;}
+.pill-done{background:#0D1F0D;color:var(--green);}
+.pill-saved{background:#0D1F0D;color:var(--green);}
+.pill-over{background:#1F0D0D;color:var(--red);}
+.pill-skip{background:#1A1510;color:var(--amber);}
+.pill-miss{background:var(--surface2);color:var(--muted2);}
+
+/* History */
+.history-month{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:8px;}
+.hm-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.hm-title{font-size:13px;font-weight:500;}
+.hm-meta{display:flex;align-items:center;gap:10px;}
+.hm-pct{font-family:'DM Mono',monospace;font-size:12px;color:var(--green);}
+.hm-buckets{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;}
+.hm-bucket-row{display:flex;align-items:center;gap:8px;font-size:12px;}
+.hm-bucket-name{color:var(--muted);min-width:130px;font-size:11px;}
+.hm-bucket-bar-wrap{flex:1;height:4px;background:var(--border);border-radius:2px;}
+.hm-bucket-bar-fill{height:4px;border-radius:2px;}
+.hm-bucket-vals{font-family:'DM Mono',monospace;font-size:11px;text-align:right;min-width:110px;color:var(--muted);}
+.hm-bucket-vals .actual{font-weight:500;}
+.hm-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;}
+.hm-kpi{background:var(--surface2);border-radius:8px;padding:8px 10px;}
+.hm-kpi-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+.hm-kpi-val{font-family:'DM Mono',monospace;font-size:13px;font-weight:600;}
+.hm-footer{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;padding-top:6px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;}
+.hm-footer .red{color:var(--red);}
+.hm-footer .green{color:var(--green);}
+.empty-state{text-align:center;padding:2.5rem 1rem;color:var(--muted);font-size:13px;line-height:1.7;}
+
+/* Buttons */
+.save-btn{width:100%;margin-top:1rem;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;}
+.save-btn:hover{background:var(--surface2);}
+.apply-btn{width:100%;margin-top:1rem;padding:10px;background:#0D1F0D;border:1px solid #1A3A1A;border-radius:9px;color:var(--green);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;}
+.apply-btn:hover{background:#112511;}
+.del-btn{background:transparent;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:11px;padding:3px 7px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.del-btn:hover{border-color:#8B0000;color:var(--red);}
+.danger-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:7px;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;}
+.danger-btn:hover{border-color:#8B0000;color:var(--red);}
+
+/* Settings */
+.settings-section{margin-bottom:1.5rem;}
+.settings-head{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border);}
+.settings-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px;}
+.settings-bucket-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;cursor:pointer;}
+.sbname{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+.settings-items{padding:8px 14px 12px;display:flex;flex-direction:column;gap:6px;}
+.s-item-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.s-input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;padding:5px 8px;outline:none;}
+.s-input:focus{border-color:#444;}
+.s-input.wide{flex:1;min-width:90px;}
+.s-input.narrow{width:66px;}
+.s-input.med{width:100px;}
+.s-select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;padding:5px 8px;outline:none;cursor:pointer;}
+.add-item-btn{width:100%;margin-top:4px;padding:7px;background:transparent;border:1px dashed var(--border);border-radius:7px;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;}
+.add-item-btn:hover{border-color:var(--border2);color:var(--text);}
+.field-group{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:8px;}
+.field-label{font-size:11px;color:var(--muted);display:block;margin-bottom:5px;}
+.field-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Mono',monospace;font-size:14px;padding:7px 10px;outline:none;}
+.field-input:focus{border-color:#444;}
+.field-note{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.5;}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+.danger-zone{background:var(--surface);border:1px solid #2A1010;border-radius:10px;padding:14px;margin-top:1.5rem;}
+.dz-title{font-size:11px;font-weight:500;color:#8B0000;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;}
+.dz-desc{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+.cl-note{font-size:11px;color:var(--muted);margin-bottom:10px;font-style:italic;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Finances</h1>
+    <div class="month-pill" id="monthPill"></div>
+  </div>
+
+  <!-- KPI: Salary / Committed / Planned pocket / Actual pocket / Done -->
+  <div class="kpi-row">
+    <div class="kpi"><div class="klabel">Salary</div><div class="kval" id="kSalary">—</div><div class="ksub">fixed</div></div>
+    <div class="kpi"><div class="klabel">Committed</div><div class="kval" id="kCommitted">—</div><div class="ksub" id="kCommittedPct">—</div></div>
+    <div class="kpi"><div class="klabel">Planned pocket</div><div class="kval" id="kPlanned">—</div><div class="ksub">if all goes to plan</div></div>
+    <div class="kpi"><div class="klabel">Actual pocket</div><div class="kval" id="kActual">—</div><div class="ksub" id="kActualSub">—</div></div>
+    <div class="kpi"><div class="klabel">Done</div><div class="kval" id="kComplete">0%</div><div class="ksub" id="kCompleteSub">0 of 0</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('overview')">Overview</div>
+    <div class="tab" onclick="switchTab('checklist')">Checklist</div>
+    <div class="tab" onclick="switchTab('platforms')">Platforms</div>
+    <div class="tab" onclick="switchTab('history')">History</div>
+    <div class="tab" onclick="switchTab('settings')">Settings</div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="view active" id="view-overview">
+    <div class="snapshot-card">
+      <div class="snapshot-label">This month</div>
+      <div id="snapshotBody"><div class="snapshot-empty">Tick items in Checklist — your month summary will appear here.</div></div>
+    </div>
+    <div id="overviewBuckets"></div>
+    <div class="emf-card">
+      <div class="emf-top"><div class="emf-title">Emergency fund</div><div class="emf-badge" id="emfBadge"></div></div>
+      <div class="emf-bar-bg"><div class="emf-bar-fill" id="emfBar"></div></div>
+      <div class="emf-meta">
+        <span>Secured <span id="emfSec">—</span></span>
+        <span>Target <span id="emfTgt">—</span></span>
+        <span id="emfDiff"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLIST -->
+  <div class="view" id="view-checklist">
+    <div class="cl-note">Tick when done · Enter actual if different · Skip to mark as missed this month</div>
+    <div id="checklistBuckets"></div>
+    <div class="unplanned-section">
+      <div class="unplanned-head" onclick="toggleBucket('u_body')">
+        <div class="unplanned-title">Unplanned <span id="uCount" style="font-weight:400;color:var(--muted)"></span></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span id="uTotal" style="font-family:'DM Mono',monospace;font-size:13px;color:var(--red);font-weight:500;"></span>
+          <span class="chevron open" id="chev_u_body">▾</span>
+        </div>
+      </div>
+      <div class="collapse-body" id="u_body" style="max-height:3000px">
+        <div id="uList"></div>
+        <div class="add-unplanned">
+          <input class="u-name-input" type="text" id="uName" placeholder="What was it?" />
+          <input class="u-amt-input" type="number" id="uAmt" placeholder="RM" min="0" />
+          <button class="add-u-btn" onclick="addUnplanned()">+ Add</button>
+        </div>
+      </div>
+    </div>
+    <button class="save-btn" onclick="saveMonth()">Save month snapshot →</button>
+  </div>
+
+  <!-- PLATFORMS -->
+  <div class="view" id="view-platforms">
+    <div class="plt-legend" id="pltLegend"></div>
+    <div id="pltGroups"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="view" id="view-history"><div id="historyContent"></div></div>
+
+  <!-- SETTINGS -->
+  <div class="view" id="view-settings">
+    <div class="settings-section">
+      <div class="settings-head">Recording month</div>
+      <div class="field-group">
+        <label class="field-label">Recording for month</label>
+        <select class="field-input" id="sMonthOverride" style="cursor:pointer;font-family:'DM Sans',sans-serif;font-size:14px;"></select>
+        <div class="field-note">Default is current system month. Change when recording next month in advance — e.g. June at end of May after salary drops.</div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-head">Salary</div>
+      <div class="field-group">
+        <label class="field-label">Monthly salary (RM)</label>
+        <input class="field-input" type="number" id="sSalary" />
+        <div class="field-note">Changes apply when you click Apply below.</div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-head">Emergency fund</div>
+      <div class="field-group">
+        <div class="field-grid">
+          <div><label class="field-label">Target (RM)</label><input class="field-input" type="number" id="sEmfTgt" /></div>
+          <div><label class="field-label">Secured (RM)</label><input class="field-input" type="number" id="sEmfSec" /></div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-head">Buckets & items</div>
+      <div id="sBuckets"></div>
+    </div>
+    <button class="apply-btn" onclick="applySettings()">Apply changes →</button>
+    <div class="settings-section" style="margin-top:1.5rem;">
+      <div class="settings-head">Backup & restore</div>
+      <div class="field-group">
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px;">Export saves everything — settings, history, checklist state — as a JSON file. Import restores from a previous export. Do this after saving each month snapshot.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="apply-btn" style="flex:1;margin-top:0;" onclick="exportData()">Export backup →</button>
+          <label style="flex:1;">
+            <div class="apply-btn" style="margin-top:0;text-align:center;cursor:pointer;">Import backup</div>
+            <input type="file" accept=".json" onchange="importData(event)" style="display:none;" />
+          </label>
+        </div>
+        <div id="importStatus" style="font-size:11px;color:var(--muted);margin-top:8px;display:none;"></div>
+      </div>
+    </div>
+    <div class="danger-zone">
+      <div class="dz-title">Danger zone</div>
+      <div class="dz-desc">Reset all checklist ticks, skips and unplanned entries for the current month. History and settings are not affected.</div>
+      <button class="danger-btn" onclick="resetChecklist()">Reset current month</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PLAT={
+  gx:  {name:'GX Bank',    color:'#6B21A8'},
+  rhb: {name:'RHB',        color:'#0055A5'},
+  mbb: {name:'MBB',        color:'#E8A000'},
+  tng: {name:"Touch 'n Go",color:'#0091DA'},
+  pbe: {name:'PBE',        color:'#8B0000'},
+  moo: {name:'Moomoo',     color:'#FF6B35'},
+  cash:{name:'Cash',       color:'#555555'},
+  dir: {name:'Direct',     color:'#555555'},
+};
+const DEF={
+  salary:5000,emfTarget:12000,emfSecured:0,
+  buckets:[
+    {id:'cut1',name:'Cut 1 \u2014 Family',items:[
+      {id:'family_cost',name:'Family cost',platform:'cash',wallet:'',amount:300},
+    ]},
+    {id:'cut2',name:'Cut 2 \u2014 Basics',items:[
+      {id:'food',name:'Food + groceries',platform:'cash',wallet:'',amount:600},
+      {id:'transport',name:'Transport',platform:'cash',wallet:'',amount:200},
+    ]},
+    {id:'cut3',name:'Cut 3 \u2014 Commitment',items:[
+      {id:'loan',name:'Loan',platform:'cash',wallet:'',amount:800},
+      {id:'insurance',name:'Insurance',platform:'cash',wallet:'',amount:300},
+    ]},
+    {id:'cut4',name:'Cut 4 \u2014 Invest & Savings',items:[
+      {id:'invest',name:'Investment',platform:'cash',wallet:'',amount:500},
+      {id:'savings',name:'Savings',platform:'cash',wallet:'',amount:400},
+    ]},
+  ]
+};
+
+// state per item: {checked, actual, skipped}
+function ld(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch(e){return fb;}}
+function sv(k,v){localStorage.setItem(k,JSON.stringify(v));}
+
+let data=ld('fin_data',JSON.parse(JSON.stringify(DEF)));
+let state=ld('fin_state',{});
+let unplanned=ld('fin_unplanned',[]);
+
+function ensureState(){data.buckets.forEach(b=>b.items.forEach(i=>{if(!state[i.id])state[i.id]={checked:false,actual:null,skipped:false};}));}
+function fmt(n){return Number(n).toLocaleString('en-MY',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtSigned(n){return(n>=0?'':'-')+'RM '+fmt(Math.abs(n));}
+function pct(n,d){return d?Math.round(n/d*100):0;}
+function totalCommitted(){return data.buckets.reduce((s,b)=>s+b.items.reduce((ss,i)=>ss+Number(i.amount),0),0);}
+function totalUnplanned(){return unplanned.reduce((s,u)=>s+Number(u.amount),0);}
+function plt(p){return PLAT[p]||{name:p,color:'#555'};}
+function nowLabel(){
+  const override=localStorage.getItem('fin_month_override');
+  if(override)return override;
+  return new Date().toLocaleString('default',{month:'long',year:'numeric'});
+}
+function setMonthOverride(val){
+  if(val)localStorage.setItem('fin_month_override',val);
+  else localStorage.removeItem('fin_month_override');
+}
+function getMonthOverride(){return localStorage.getItem('fin_month_override')||'';}
+function chkSvg(c='#000'){return`<svg width="9" height="7" viewBox="0 0 9 7"><polyline points="1,3.5 3.5,6 8,1" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;}
+function dashSvg(){return`<svg width="9" height="7" viewBox="0 0 9 7"><line x1="1" y1="3.5" x2="8" y2="3.5" stroke="#888" stroke-width="1.8"/></svg>`;}
+
+// ── PLANNED POCKET: salary − committed (no actuals, no unplanned)
+function plannedPocket(){return data.salary-totalCommitted();}
+
+// ── ACTUAL POCKET: salary − actuals for ticked items − unplanned (skipped = neutral, stays in hand)
+function actualPocket(){
+  ensureState();
+  let spent=0;
+  data.buckets.forEach(b=>b.items.forEach(i=>{
+    const s=state[i.id];
+    if(!s)return;
+    if(s.checked){spent+=s.actual!=null?parseFloat(s.actual):Number(i.amount);}
+    // skipped items do NOT deduct — money stays in pocket
+  }));
+  spent+=totalUnplanned();
+  return data.salary-spent;
+}
+
+// ── KPIs ──
+function updateKPIs(){
+  ensureState();
+  const comm=totalCommitted();
+  let done=0,total=0;
+  data.buckets.forEach(b=>b.items.forEach(i=>{
+    total++;
+    const s=state[i.id];
+    if(s&&(s.checked||s.skipped))done++;
+  }));
+  const cp=total?Math.round(done/total*100):0;
+  const pp=plannedPocket(),ap=actualPocket();
+
+  document.getElementById('kSalary').textContent='RM '+fmt(data.salary);
+  document.getElementById('kCommitted').textContent='RM '+fmt(comm);
+  document.getElementById('kCommittedPct').textContent=pct(comm,data.salary)+'% of salary';
+  document.getElementById('monthPill').textContent=nowLabel();
+
+  const ppEl=document.getElementById('kPlanned');
+  ppEl.textContent=fmtSigned(pp);
+  ppEl.className='kval '+(pp<0?'red':pp===0?'':'green');
+
+  const apEl=document.getElementById('kActual');
+  apEl.textContent=fmtSigned(ap);
+  apEl.className='kval '+(ap<0?'red':ap===0?'':ap===pp?'':'green');
+  document.getElementById('kActualSub').textContent=ap<0?'overspent this month':done===0?'tick items to update':'based on actuals';
+
+  document.getElementById('kComplete').textContent=cp+'%';
+  document.getElementById('kCompleteSub').textContent=done+' of '+total;
+
+  updateEMF();
+  updateSnapshot();
+}
+
+// ── EMF ──
+function updateEMF(){
+  const t=Number(data.emfTarget),s=Number(data.emfSecured),diff=s-t;
+  const fp=Math.min(100,Math.round(s/t*100));
+  const bar=document.getElementById('emfBar');
+  bar.style.width=fp+'%';bar.style.background=diff>=0?'#4ADE80':'#FBBF24';
+  document.getElementById('emfSec').textContent='RM '+fmt(s);
+  document.getElementById('emfTgt').textContent='RM '+fmt(t);
+  const badge=document.getElementById('emfBadge'),diffEl=document.getElementById('emfDiff');
+  if(diff>=0){badge.textContent='Target met';badge.className='emf-badge met';diffEl.textContent='+RM '+fmt(diff);diffEl.style.color='#4ADE80';}
+  else{badge.textContent='Below target';badge.className='emf-badge unmet';diffEl.textContent='-RM '+fmt(Math.abs(diff));diffEl.style.color='#FBBF24';}
+}
+
+// ── SNAPSHOT ──
+function updateSnapshot(){
+  const body=document.getElementById('snapshotBody');
+  let rows=[];
+  let totalPlanned=0,totalActual=0,doneCount=0,pendingCount=0;
+  data.buckets.forEach(b=>b.items.forEach(i=>{
+    const s=state[i.id];const planned=Number(i.amount);
+    if(!s||(!s.checked&&!s.skipped)){pendingCount++;return;}
+    if(s.skipped){
+      rows.push({type:'skipped',name:i.name,planned,actual:0,diff:0});
+      doneCount++;return;
+    }
+    const act=s.actual!=null?parseFloat(s.actual):planned;
+    totalPlanned+=planned;totalActual+=act;
+    const diff=act-planned;
+    doneCount++;
+    if(diff!==0)rows.push({type:diff<0?'saved':'over',name:i.name,planned,actual:act,diff});
+  }));
+  unplanned.forEach(u=>rows.push({type:'unplanned',name:u.name,planned:0,actual:Number(u.amount),diff:-Number(u.amount)}));
+
+  const hasActivity=doneCount>0||unplanned.length>0;
+  if(!hasActivity){body.innerHTML='<div class="snapshot-empty">Tick items in Checklist — your month summary will appear here.</div>';return;}
+
+  const ap=actualPocket();
+  const pp=plannedPocket();
+  const totalItems=doneCount+pendingCount;
+  const donePct=totalItems?Math.round(doneCount/totalItems*100):0;
+
+  let html=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 10px 8px;">
+      <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Allocated</div>
+      <div style="font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:${totalActual>0?'var(--text)':'var(--muted)'};">RM ${fmt(totalActual)}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:2px;">${donePct}% of plan</div>
+    </div>
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 10px 8px;">
+      <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Actual pocket</div>
+      <div style="font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:${ap<0?'var(--red)':ap===pp?'var(--muted)':'var(--green)'};">${fmtSigned(ap)}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:2px;">plan: RM ${fmt(pp)}</div>
+    </div>
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 10px 8px;">
+      <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Pending</div>
+      <div style="font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:${pendingCount>0?'var(--amber)':'var(--green)'};">${pendingCount}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:2px;">${pendingCount===0?'all done':'items left'}</div>
+    </div>
+  </div>`;
+
+  if(rows.length===0&&pendingCount===0){
+    html+='<div class="snap-row saved"><span class="snap-name">✓ All items on plan</span><span class="snap-detail">RM '+fmt(totalActual)+'</span></div>';
+  } else {
+    html+='<div class="snap-rows">';
+    rows.forEach(r=>{
+      if(r.type==='saved')
+        html+=`<div class="snap-row saved"><span class="snap-name">${r.name}</span><span class="snap-detail">saved RM ${fmt(Math.abs(r.diff))}</span></div>`;
+      else if(r.type==='over')
+        html+=`<div class="snap-row over"><span class="snap-name">${r.name}</span><span class="snap-detail">over by RM ${fmt(r.diff)}</span></div>`;
+      else if(r.type==='skipped')
+        html+=`<div class="snap-row skipped"><span class="snap-name">⊘ ${r.name}</span><span class="snap-detail">RM ${fmt(r.planned)} not allocated</span></div>`;
+      else if(r.type==='unplanned')
+        html+=`<div class="snap-row unplanned"><span class="snap-name">⚡ ${r.name}</span><span class="snap-detail">−RM ${fmt(r.actual)}</span></div>`;
+    });
+    if(pendingCount>0)
+      html+=`<div class="snap-row pending"><span class="snap-name">${pendingCount} item${pendingCount>1?'s':''} still pending</span><span class="snap-detail"></span></div>`;
+    html+='</div>';
+  }
+
+  const skippedCount=rows.filter(r=>r.type==='skipped').length;
+  const skippedAmt=rows.filter(r=>r.type==='skipped').reduce((s,r)=>s+r.planned,0);
+  html+=`<div class="snap-footer">
+    <span>${doneCount} done${skippedCount>0?' · '+skippedCount+' skipped (RM '+fmt(skippedAmt)+' not allocated)':''}${totalUnplanned()>0?' · RM '+fmt(totalUnplanned())+' unplanned':''}</span>
+  </div>`;
+  body.innerHTML=html;
+}
+
+// ── OVERVIEW BUCKETS ──
+function renderOverviewBuckets(){
+  document.getElementById('overviewBuckets').innerHTML=data.buckets.map(b=>{
+    const done=b.items.filter(i=>state[i.id]&&(state[i.id].checked||state[i.id].skipped)).length;
+    const bTotal=b.items.reduce((s,i)=>s+Number(i.amount),0);
+    const bp=b.items.length?Math.round(done/b.items.length*100):0;
+    return`<div class="bucket">
+      <div class="bucket-head" onclick="toggleBucket('ov_${b.id}')">
+        <div class="bname">${b.name}</div>
+        <div class="bhead-right"><span class="bpct-tag">${pct(bTotal,data.salary)}%</span><span class="bamt">RM ${fmt(bTotal)}</span><span class="chevron" id="chev_ov_${b.id}">▾</span></div>
+      </div>
+      <div class="bprogress"><div class="bprogress-fill" style="width:${bp}%;background:#4ADE80"></div></div>
+      <div class="collapse-body" id="ov_${b.id}" style="max-height:0">
+        <div class="items">${b.items.map(i=>{
+          const s=state[i.id]||{};const p=plt(i.platform);
+          const cls=s.skipped?'skipped-chk':s.checked?'done':'';
+          return`<div class="item ${s.skipped?'is-skipped':''}">
+            <div class="ichk ${cls}">${s.skipped?dashSvg():s.checked?chkSvg():''}</div>
+            <div class="iinfo"><div class="iname ${s.skipped?'struck':''}">${i.name}</div><div class="isub"><span class="plt-dot" style="background:${p.color}"></span>${p.name}${i.wallet?' · '+i.wallet:''}</div></div>
+            <div class="iplanned">RM ${fmt(i.amount)}</div>
+          </div>`;
+        }).join('')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── CHECKLIST ──
+function renderChecklistBuckets(){
+  document.getElementById('checklistBuckets').innerHTML=data.buckets.map(b=>{
+    const done=b.items.filter(i=>state[i.id]&&(state[i.id].checked||state[i.id].skipped)).length;
+    const allDone=done===b.items.length;
+    const bPlanned=b.items.reduce((s,i)=>s+Number(i.amount),0);
+    const bActual=b.items.reduce((s,i)=>{
+      const st=state[i.id];if(!st)return s;
+      if(st.checked)return s+(st.actual!=null?parseFloat(st.actual):Number(i.amount));
+      return s; // skipped = not counted in actual sum
+    },0);
+    const fillPct=bPlanned>0?Math.min(100,Math.round(bActual/bPlanned*100)):0;
+    const isOver=bPlanned>0&&bActual>bPlanned;
+    const barColor=isOver?'var(--red)':bActual>0?'var(--green)':'var(--border)';
+    const actualColor=isOver?'var(--red)':bActual>0&&bActual<bPlanned?'var(--amber)':bActual===bPlanned?'var(--green)':'var(--muted)';
+    return`<div class="bucket">
+      <div class="bucket-head" onclick="toggleBucket('cl_${b.id}')">
+        <div class="bname">${b.name} <span style="font-weight:400;color:var(--muted)">${done}/${b.items.length}</span></div>
+        <div class="bhead-right">
+          <button class="sel-all ${allDone?'all-done':''}" onclick="event.stopPropagation();selectAll('${b.id}',${allDone})">${allDone?'✓ All done':'Mark all'}</button>
+          <span style="font-family:'DM Mono',monospace;font-size:12px;color:${actualColor}">RM ${fmt(bActual)}</span>
+          <span style="font-size:10px;color:var(--muted);">/</span>
+          <span class="bamt">RM ${fmt(bPlanned)}</span>
+          <span class="chevron open" id="chev_cl_${b.id}">▾</span>
+        </div>
+      </div>
+      <div class="bprogress"><div class="bprogress-fill" style="width:${fillPct}%;background:${barColor}"></div></div>
+      <div class="collapse-body" id="cl_${b.id}" style="max-height:3000px">
+        <div class="items">${b.items.map(i=>{
+          const s=state[i.id]||{checked:false,actual:null,skipped:false};
+          const planned=Number(i.amount);
+          const act=s.actual!=null?parseFloat(s.actual):null;
+          let chkCls='',badge='';
+          if(s.skipped){chkCls='skipped-chk';}
+          else if(s.checked){
+            const diff=act!=null?act-planned:0;
+            chkCls=act!=null&&diff>0?'over-chk':act!=null&&diff<0?'partial':'done';
+            if(act!=null){const diff2=act-planned;badge=`<span class="iactual-badge ${diff2<0?'saved-b':'over-b'}">${diff2<0?'−':'+'} RM ${fmt(Math.abs(diff2))}</span>`;}
+          }
+          const p=plt(i.platform);
+          return`<div class="item ${s.skipped?'is-skipped':''}">
+            <div class="ichk ${chkCls}" style="${s.skipped?'cursor:default':'cursor:pointer'}" onclick="${s.skipped?'void(0)':'toggleItem(\''+i.id+'\')'}">${s.skipped?dashSvg():(s.checked?chkSvg():'')}</div>
+            <div class="iinfo"><div class="iname ${s.skipped?'struck':''}">${i.name}</div><div class="isub"><span class="plt-dot" style="background:${p.color}"></span>${p.name}${i.wallet?' · '+i.wallet:''}</div></div>
+            <div class="iplanned">RM ${fmt(planned)}</div>
+            <div class="iactual-area">
+              ${badge}
+              ${!s.skipped?`<input type="number" placeholder="actual" value="${s.actual!=null?s.actual:''}" onchange="setActual('${i.id}',this.value)" ${!s.checked?'disabled style="opacity:.3"':''} />`:'<span style="font-size:11px;color:var(--muted);font-style:italic">skipped</span>'}
+              <button class="skip-btn ${s.skipped?'active-skip':''}" onclick="toggleSkip('${i.id}')">${s.skipped?'undo':'skip'}</button>
+            </div>
+          </div>`;
+        }).join('')}</div>
+      </div>
+    </div>`;
+  }).join('');
+  renderUnplanned();
+}
+
+// ── UNPLANNED ──
+function renderUnplanned(){
+  const list=document.getElementById('uList');
+  const uc=document.getElementById('uCount'),ut=document.getElementById('uTotal');
+  if(!unplanned.length){
+    list.innerHTML='<div class="u-empty">None this month — add anything unexpected.</div>';
+    uc.textContent='';ut.textContent='';
+  } else {
+    list.innerHTML='<div class="unplanned-items">'+unplanned.map((u,i)=>`
+      <div class="unplanned-item">
+        <span class="u-name">${u.name}</span>
+        <span class="u-amt">−RM ${fmt(u.amount)}</span>
+        <button class="u-del" onclick="removeUnplanned(${i})">✕</button>
+      </div>`).join('')+'</div>';
+    uc.textContent=unplanned.length;
+    ut.textContent='−RM '+fmt(totalUnplanned());
+  }
+}
+
+function addUnplanned(){
+  const n=document.getElementById('uName'),a=document.getElementById('uAmt');
+  const name=n.value.trim(),amount=parseFloat(a.value);
+  if(!name||!amount||amount<=0)return;
+  unplanned.push({id:'u_'+Date.now(),name,amount});
+  sv('fin_unplanned',unplanned);n.value='';a.value='';
+  renderUnplanned();updateKPIs();
+}
+
+function removeUnplanned(idx){
+  unplanned.splice(idx,1);sv('fin_unplanned',unplanned);
+  renderUnplanned();updateKPIs();
+}
+
+// ── SELECT ALL ──
+function selectAll(bucketId,allDone){
+  const bucket=data.buckets.find(b=>b.id===bucketId);if(!bucket)return;
+  bucket.items.forEach(i=>{
+    if(!state[i.id])state[i.id]={checked:false,actual:null,skipped:false};
+    if(allDone){state[i.id].checked=false;state[i.id].actual=null;state[i.id].skipped=false;}
+    else{state[i.id].checked=true;state[i.id].skipped=false;}
+  });
+  sv('fin_state',state);refreshAll();
+}
+
+// ── SKIP ──
+function toggleSkip(id){
+  if(!state[id])state[id]={checked:false,actual:null,skipped:false};
+  const s=state[id];
+  if(s.skipped){s.skipped=false;}
+  else{s.skipped=true;s.checked=false;s.actual=null;}
+  sv('fin_state',state);refreshAll();
+}
+
+// ── ITEM TOGGLE ──
+function toggleItem(id){
+  if(!state[id])state[id]={checked:false,actual:null,skipped:false};
+  const s=state[id];
+  if(s.skipped)return;
+  s.checked=!s.checked;
+  if(!s.checked)s.actual=null;
+  sv('fin_state',state);refreshAll();
+}
+
+function evalExpr(val){
+  if(val===''||val==null)return null;
+  const clean=String(val).replace(/[^0-9+\-*/.() ]/g,'').trim();
+  if(!clean)return null;
+  try{const result=Function('"use strict";return ('+clean+')')();return isFinite(result)?Math.round(result*100)/100:null;}
+  catch(e){return parseFloat(val)||null;}
+}
+
+function setActual(id,val){
+  if(!state[id])state[id]={checked:false,actual:null,skipped:false};
+  const evaluated=evalExpr(val);
+  state[id].actual=evaluated;
+  sv('fin_state',state);updateKPIs();renderPlatforms();renderChecklistBuckets();
+}
+
+// ── PLATFORMS ──
+function renderPlatforms(){
+  const groups={};
+  data.buckets.forEach(b=>b.items.forEach(i=>{if(!groups[i.platform])groups[i.platform]=[];groups[i.platform].push({...i});}));
+  document.getElementById('pltLegend').innerHTML=Object.keys(groups).map(p=>{const pl=plt(p);return`<div class="plt-tag"><div class="plt-dot" style="background:${pl.color}"></div>${pl.name}</div>`;}).join('');
+  document.getElementById('pltGroups').innerHTML=Object.entries(groups).map(([p,items])=>{
+    const pl=plt(p),total=items.reduce((s,i)=>s+Number(i.amount),0);
+    const done=items.filter(i=>state[i.id]&&state[i.id].checked).length;
+    const skipped=items.filter(i=>state[i.id]&&state[i.id].skipped).length;
+    return`<div class="alloc-group">
+      <div class="alloc-group-head"><div class="plt-dot" style="background:${pl.color}"></div>${pl.name} — RM ${fmt(total)} · ${done} done${skipped?', '+skipped+' skipped':''}</div>
+      ${items.map(i=>{
+        const s=state[i.id]||{};
+        const planned=Number(i.amount);
+        const actual=s.actual!=null?parseFloat(s.actual):null;
+        let fp=0,sc='pill-miss',sl='Pending';
+        if(s.skipped){sc='pill-skip';sl='Skipped';fp=0;}
+        else if(s.checked){
+          fp=actual!=null?Math.min(100,Math.round(actual/planned*100)):100;
+          if(actual!=null&&actual>planned){sc='pill-over';sl='Over';}
+          else if(actual!=null&&actual<planned){sc='pill-saved';sl='Saved';}
+          else{sc='pill-done';sl='Done';}
+        }
+        return`<div class="alloc-item">
+          <div class="alloc-left"><div class="alloc-iname ${s.skipped?'struck':''}">${i.name}</div><div class="alloc-wallet">${i.wallet||''}</div></div>
+          <div class="alloc-right">
+            <div class="alloc-bar-wrap"><div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:${fp}%;background:${pl.color}"></div></div></div>
+            <div class="alloc-pct">${fp}%</div>
+            <div class="alloc-amt">RM ${fmt(planned)}</div>
+            <span class="pill ${sc}">${sl}</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// ── HISTORY ──
+function renderHistory(){
+  const el=document.getElementById('historyContent');
+  const history=ld('fin_history',[]);
+  if(!history.length){el.innerHTML='<div class="empty-state">No history yet.<br><span style="font-size:12px">Tick items and tap "Save month snapshot."</span></div>';return;}
+  const bColors=['#6B7280','#2563EB','#7C3AED','#FF6B35'];
+  el.innerHTML=history.slice().reverse().map((m,ri)=>{
+    const idx2=history.length-1-ri;
+    const bData=data.buckets.map((b,bi)=>{
+      const planned=b.items.reduce((s,i)=>s+Number(i.amount),0);
+      const actual=b.items.reduce((s,i)=>{
+        const ms=m.state?.[i.id];if(!ms)return s;
+        if(ms.checked)return s+(ms.actual!=null?parseFloat(ms.actual):Number(i.amount));
+        return s;
+      },0);
+      const skipped=b.items.filter(i=>m.state?.[i.id]?.skipped).length;
+      return{name:b.name.split('\u2014')[1]?.trim()||b.name,planned,actual,skipped,pct:planned?Math.min(100,Math.round(actual/planned*100)):0,color:bColors[bi]||'#555'};
+    });
+    const allItems=Object.values(m.state||{});
+    const done=allItems.filter(s=>s.checked||s.skipped).length;
+    const cp=allItems.length?Math.round(done/allItems.length*100):0;
+    const uList=m.unplanned||[];
+    const uTotal=uList.reduce((s,u)=>s+Number(u.amount),0);
+    const totalActual=bData.reduce((s,b)=>s+b.actual,0);
+    const totalPlanned=bData.reduce((s,b)=>s+b.planned,0);
+    const skippedItems=data.buckets.flatMap(b=>b.items.filter(i=>m.state?.[i.id]?.skipped));
+    const skippedTotal=skippedItems.reduce((s,i)=>s+Number(i.amount),0);
+    const mActualPocket=data.salary-totalActual-uTotal;
+    const variance=totalActual-totalPlanned;
+    return`<div class="history-month">
+      <div class="hm-head">
+        <div class="hm-title">${m.month}</div>
+        <div class="hm-meta"><div class="hm-pct">${cp}% done</div><button class="danger-btn" onclick="delHistory(${idx2})" style="font-size:10px;padding:3px 8px">Delete</button></div>
+      </div>
+      <div class="hm-kpis">
+        <div class="hm-kpi">
+          <div class="hm-kpi-label">Actual pocket</div>
+          <div class="hm-kpi-val" style="color:${mActualPocket<0?'var(--red)':'var(--green)'};">${fmtSigned(mActualPocket)}</div>
+        </div>
+        <div class="hm-kpi">
+          <div class="hm-kpi-label">vs Plan</div>
+          <div class="hm-kpi-val" style="color:${variance>0?'var(--red)':variance<0?'var(--green)':'var(--muted)'};">${variance===0?'On plan':fmtSigned(-variance)}</div>
+        </div>
+        <div class="hm-kpi">
+          <div class="hm-kpi-label">Unplanned</div>
+          <div class="hm-kpi-val" style="color:${uTotal>0?'var(--red)':'var(--muted)'};">${uTotal>0?'\u2212RM '+fmt(uTotal):'\u2014'}</div>
+        </div>
+      </div>
+      <div class="hm-buckets">${bData.map(bd=>{
+        const actualColor=bd.actual>bd.planned?'var(--red)':bd.actual>0?'var(--green)':'var(--muted)';
+        return`<div class="hm-bucket-row">
+          <div class="hm-bucket-name">${bd.name}${bd.skipped>0?` <span style="color:var(--amber);font-size:10px">(${bd.skipped} skipped)</span>`:''}</div>
+          <div class="hm-bucket-bar-wrap"><div class="hm-bucket-bar-fill" style="width:${bd.pct}%;background:${bd.color};opacity:0.7"></div></div>
+          <div class="hm-bucket-vals"><span class="actual" style="color:${actualColor}">RM ${fmt(bd.actual)}</span> <span style="color:var(--muted2)">/ ${fmt(bd.planned)}</span></div>
+        </div>`;
+      }).join('')}</div>
+      ${uList.length>0?`<div class="hm-footer"><span style="color:var(--muted)">Unplanned: </span>${uList.map(u=>`<span class="red">${u.name} RM ${fmt(u.amount)}</span>`).join(' \u00b7 ')}</div>`:''}
+      ${skippedTotal>0?`<div class="hm-footer" style="margin-top:4px;"><span style="color:var(--muted)">Skipped: </span><span style="color:var(--amber)">RM ${fmt(skippedTotal)} not allocated</span></div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── SETTINGS ──
+function buildMonthOptions(){
+  const sel=document.getElementById('sMonthOverride');
+  if(!sel)return;
+  const current=getMonthOverride();
+  const now=new Date();
+  const opts=[];
+  // generate 6 months back and 3 months forward from today
+  for(let i=-2;i<=4;i++){
+    const d=new Date(now.getFullYear(),now.getMonth()+i,1);
+    const label=d.toLocaleString('default',{month:'long',year:'numeric'});
+    opts.push(`<option value="${label}"${label===current?' selected':''}>${label}${i===0?' (current)':''}</option>`);
+  }
+  sel.innerHTML=opts.join('');
+  if(!current){sel.value=now.toLocaleString('default',{month:'long',year:'numeric'});}
+}
+
+function renderSettings(){
+  document.getElementById('sSalary').value=data.salary;
+  document.getElementById('sEmfTgt').value=data.emfTarget;
+  document.getElementById('sEmfSec').value=data.emfSecured;
+  buildMonthOptions();
+  document.getElementById('sBuckets').innerHTML=data.buckets.map((b,bi)=>`
+    <div class="settings-card">
+      <div class="settings-bucket-head" onclick="toggleBucket('sb_${b.id}')">
+        <div class="sbname">${b.name}</div><span class="chevron open" id="chev_sb_${b.id}">▾</span>
+      </div>
+      <div class="collapse-body" id="sb_${b.id}" style="max-height:3000px">
+        <div class="settings-items">
+          ${b.items.map((item,ii)=>`
+          <div class="s-item-row">
+            <input class="s-input wide" type="text" value="${item.name}" placeholder="Name" onchange="updItem(${bi},${ii},'name',this.value)" />
+            <input class="s-input narrow" type="number" value="${item.amount}" placeholder="RM" onchange="updItem(${bi},${ii},'amount',this.value)" />
+            <select class="s-select" onchange="updItem(${bi},${ii},'platform',this.value)">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}"${item.platform===k?' selected':''}>${v.name}</option>`).join('')}</select>
+            <input class="s-input med" type="text" value="${item.wallet||''}" placeholder="Wallet/note" onchange="updItem(${bi},${ii},'wallet',this.value)" />
+            <button class="del-btn" onclick="delItem(${bi},${ii})">✕</button>
+          </div>`).join('')}
+          <button class="add-item-btn" onclick="addItem(${bi})">+ Add item</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function updItem(bi,ii,f,v){data.buckets[bi].items[ii][f]=f==='amount'?parseFloat(v)||0:v;}
+function delItem(bi,ii){if(!confirm('Remove "'+data.buckets[bi].items[ii].name+'"?'))return;data.buckets[bi].items.splice(ii,1);renderSettings();}
+function addItem(bi){const id='item_'+Date.now();data.buckets[bi].items.push({id,name:'New item',platform:'cash',wallet:'',amount:0});state[id]={checked:false,actual:null,skipped:false};renderSettings();}
+
+function applySettings(){
+  data.salary=parseFloat(document.getElementById('sSalary').value)||data.salary;
+  data.emfTarget=parseFloat(document.getElementById('sEmfTgt').value)||data.emfTarget;
+  data.emfSecured=parseFloat(document.getElementById('sEmfSec').value)||data.emfSecured;
+  const sel=document.getElementById('sMonthOverride');
+  const prevMonth=nowLabel();
+  const newMonth=sel?sel.value:prevMonth;
+  const monthChanged=newMonth!==prevMonth;
+  if(sel)setMonthOverride(sel.value);
+  if(monthChanged){
+    const hasProgress=Object.values(state).some(s=>s.checked||s.skipped)||unplanned.length>0;
+    if(!hasProgress||confirm('Month changed to '+newMonth+'. Reset checklist and unplanned entries for the new month?')){
+      Object.keys(state).forEach(k=>{state[k]={checked:false,actual:null,skipped:false};});
+      unplanned=[];sv('fin_unplanned',unplanned);
+    }
+  }
+  sv('fin_data',data);sv('fin_state',state);refreshAll();
+  const btn=document.querySelector('.apply-btn');btn.textContent='✓ Saved';setTimeout(()=>{btn.textContent='Apply changes →';},2000);
+}
+
+function saveMonth(){
+  const label=nowLabel();
+  const history=ld('fin_history',[]);
+  const idx=history.findIndex(h=>h.month===label);
+  const entry={month:label,state:JSON.parse(JSON.stringify(state)),unplanned:JSON.parse(JSON.stringify(unplanned)),savedAt:new Date().toISOString()};
+  if(idx>=0)history[idx]=entry;else history.push(entry);
+  sv('fin_history',history);
+  const btn=document.querySelector('.save-btn');btn.textContent='✓ Saved — '+label;setTimeout(()=>{btn.textContent='Save month snapshot →';},2500);
+}
+
+function delHistory(idx){
+  const history=ld('fin_history',[]);
+  if(!confirm('Delete "'+history[idx].month+'"?'))return;
+  history.splice(idx,1);sv('fin_history',history);renderHistory();
+}
+
+function resetChecklist(){
+  if(!confirm('Reset all ticks, skips and unplanned for this month?'))return;
+  Object.keys(state).forEach(k=>{state[k]={checked:false,actual:null,skipped:false};});
+  unplanned=[];sv('fin_state',state);sv('fin_unplanned',unplanned);refreshAll();
+}
+
+function toggleBucket(id){
+  const el=document.getElementById(id),chev=document.getElementById('chev_'+id);
+  if(!el)return;const open=el.style.maxHeight!=='0px'&&el.style.maxHeight!=='';
+  el.style.maxHeight=open?'0':'3000px';if(chev)chev.classList.toggle('open',!open);
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(document.activeElement.id==='uName'||document.activeElement.id==='uAmt'))addUnplanned();
+});
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((t,i)=>{t.classList.toggle('active',['overview','checklist','platforms','history','settings'][i]===tab);});
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  if(tab==='platforms')renderPlatforms();
+  if(tab==='history')renderHistory();
+  if(tab==='settings')renderSettings();
+}
+
+function exportData(){
+  const payload={
+    fin_data:ld('fin_data',null),
+    fin_state:ld('fin_state',null),
+    fin_unplanned:ld('fin_unplanned',[]),
+    fin_history:ld('fin_history',[]),
+    fin_month_override:localStorage.getItem('fin_month_override')||null,
+    exported_at:new Date().toISOString(),
+    version:1
+  };
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const now=new Date();
+  const dateStr=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  a.href=url;a.download='finances-backup-'+dateStr+'.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importData(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const payload=JSON.parse(e.target.result);
+      if(!payload.version||!payload.fin_data){
+        showImportStatus('Invalid backup file — not restored.','var(--red)');return;
+      }
+      if(!confirm('This will replace all current data with the backup from '+payload.exported_at.split('T')[0]+'. Continue?'))return;
+      if(payload.fin_data)sv('fin_data',payload.fin_data);
+      if(payload.fin_state)sv('fin_state',payload.fin_state);
+      if(payload.fin_unplanned)sv('fin_unplanned',payload.fin_unplanned);
+      if(payload.fin_history)sv('fin_history',payload.fin_history);
+      if(payload.fin_month_override)localStorage.setItem('fin_month_override',payload.fin_month_override);
+      else localStorage.removeItem('fin_month_override');
+      data=ld('fin_data',JSON.parse(JSON.stringify(DEF)));
+      state=ld('fin_state',{});
+      unplanned=ld('fin_unplanned',[]);
+      refreshAll();
+      showImportStatus('Restored from backup ('+payload.exported_at.split('T')[0]+')','var(--green)');
+    }catch(err){
+      showImportStatus('Failed to read file — is it a valid backup?','var(--red)');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value='';
+}
+
+function showImportStatus(msg,color){
+  const el=document.getElementById('importStatus');
+  if(!el)return;
+  el.textContent=msg;el.style.color=color;el.style.display='block';
+  setTimeout(()=>{el.style.display='none';},4000);
+}
+
+function refreshAll(){ensureState();renderOverviewBuckets();renderChecklistBuckets();updateKPIs();}
+refreshAll();
+</script>
+</body>
+</html>
